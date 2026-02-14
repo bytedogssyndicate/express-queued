@@ -1,93 +1,335 @@
-# express-queued
+# Express-Queued
 
+Express-Queued is an independent queue system for Express.js that enables asynchronous execution of tasks in multiple concurrent queues. This system is ideal for time-consuming operations such as image processing, email sending, payment processing, and other operations that shouldn't block the immediate response to user requests.
 
+## Features
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/bytedogssyndicate1/express-queued.git
-git branch -M main
-git push -uf origin main
-```
-
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/bytedogssyndicate1/express-queued/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- **Support for N queues**: Create as many queues as needed, each with its own configuration.
+- **Configurable concurrency**: Control how many tasks execute simultaneously per queue.
+- **Custom hooks**: Customize processing and fallback logic for each queue using the hooks system from [express-hooked](https://www.npmjs.com/package/express-hooked).
+- **Retry system**: Automatic failure handling with configurable retries.
+- **Priority management**: Assign priorities to tasks to determine their execution order.
+- **Fallback system**: Handle tasks that definitively fail.
+- **Fully asynchronous**: Does not block the main execution thread.
+- **Express integration**: Middleware to inject the queue system into Express requests.
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+npm install express-queued express-hooked
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Basic Usage
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### 1. Import and initialize
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+```javascript
+const express = require('express');
+const ExpressQueueIntegration = require('express-queued');
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+const app = express();
+const expressQueue = new ExpressQueueIntegration();
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### 2. Create a queue
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```javascript
+// Create a queue with default configuration
+expressQueue.createQueue('general-processing', {
+  concurrency: 2,      // Maximum 2 tasks running simultaneously
+  retryAttempts: 3,    // Retry up to 3 times if it fails
+  retryDelay: 1000     // Wait 1 second between retries
+});
+```
+
+### 3. Define a task
+
+```javascript
+// Function representing a task
+function processImage(data, taskObj) {
+  return new Promise((resolve, reject) => {
+    // Simulate processing
+    setTimeout(() => {
+      console.log(`Processing image:`, data);
+      resolve('Image processing completed');
+    }, 2000);
+  });
+}
+```
+
+### 4. Add tasks to the queue
+
+```javascript
+// Add a task to the queue
+const taskId = expressQueue.addTask(
+  'general-processing',  // Queue name
+  processImage,          // Task function
+  { id: 1, filename: 'image1.jpg' }, // Data for the task
+  0                      // Priority (0 is highest)
+);
+```
+
+### 5. Start the queue system
+
+```javascript
+// Start task execution
+expressQueue.start();
+```
+
+## Express Usage
+
+### 1. Add the middleware
+
+```javascript
+// Middleware to inject the queue system into requests
+app.use(expressQueue.queueMiddleware());
+```
+
+### 2. Use the queue system in routes
+
+```javascript
+// Route to add a task
+app.post('/process-image', (req, res) => {
+  const { filename, size } = req.body;
+
+  const taskId = req.addTask('general-processing', processImage, {
+    filename,
+    size
+  });
+
+  res.json({ 
+    message: 'Image processing task added to queue',
+    taskId 
+  });
+});
+
+// Route to get queue system status
+app.get('/queue-status', (req, res) => {
+  const status = req.getQueueStatus();
+  res.json(status);
+});
+```
+
+## Custom Hooks
+
+The queue system integrates with the hooks system from [express-hooked](https://www.npmjs.com/package/express-hooked), allowing customization of system behavior through extension points.
+
+### Available Hooks
+
+- `queue_execute_task`: Executes before processing a task. Allows modifying task logic.
+- `queue_task_completed`: Executes when a task completes successfully.
+- `queue_task_failed`: Executes when a task fails.
+- `queue_task_retry`: Executes when a task is retried.
+- `queue_task_fallback`: Executes when a task definitively fails after all retries.
+- `queue_task_added`: Executes when a task is added to the queue.
+- `queue_system_started`: Executes when the queue system starts.
+- `queue_system_stopped`: Executes when the queue system stops.
+
+### Custom Hook Example
+
+```javascript
+const { HookSystem } = require('express-hooked');
+
+// Create a specific hook system for a queue
+const imageHooks = new HookSystem();
+
+// Hook to customize processing logic
+imageHooks.addAction('queue_execute_task', (task, queueName, taskObj) => {
+  console.log(`Preparing to process image: ${taskObj.id}`);
+
+  // Wrap the original task with additional logic
+  const wrappedTask = async (data, taskObj) => {
+    console.log(`Starting image processing: ${taskObj.id}`);
+    try {
+      const result = await task(data, taskObj);
+      console.log(`Image processed successfully: ${taskObj.id}`);
+      return result;
+    } catch (error) {
+      console.log(`Error processing image: ${taskObj.id} - ${error.message}`);
+      throw error;
+    }
+  };
+
+  return wrappedTask;
+});
+
+// Create the queue with custom hooks
+expressQueue.createQueue('images', {
+  concurrency: 3,
+  retryAttempts: 2,
+  retryDelay: 1000
+}, imageHooks);
+```
+
+## Error Handling and Retries
+
+The queue system includes a robust mechanism for handling errors:
+
+### Retry Configuration
+
+```javascript
+expressQueue.createQueue('reliable-processing', {
+  retryAttempts: 5,    // Maximum number of retries
+  retryDelay: 2000     // Milliseconds to wait between retries
+});
+```
+
+### Fallback Logic
+
+When a task fails after all retries, the fallback logic executes:
+
+```javascript
+const hooks = new HookSystem();
+
+hooks.addAction('queue_task_fallback', (queueName, task, error) => {
+  // Implement custom logic to handle failed tasks
+  console.log(`Definitively failed task:`, task.id);
+  console.log(`Error:`, error.message);
+
+  // For example, save to a database for manual processing
+  // or send an alert to the support team
+});
+```
+
+## Advanced Usage
+
+### Multiple Queues with Different Configurations
+
+```javascript
+// Image processing queue
+expressQueue.createQueue('image-processing', {
+  concurrency: 3,
+  retryAttempts: 2,
+  retryDelay: 1000
+});
+
+// Email sending queue
+expressQueue.createQueue('email-sending', {
+  concurrency: 2,
+  retryAttempts: 3,
+  retryDelay: 2000
+});
+
+// Payment processing queue
+expressQueue.createQueue('payment-processing', {
+  concurrency: 1,
+  retryAttempts: 5,
+  retryDelay: 3000
+});
+```
+
+### Task Priorities
+
+Tasks can be assigned different priority levels:
+
+```javascript
+// High priority task (priority 0)
+expressQueue.addTask('image-processing', processImage, { filename: 'urgent.jpg' }, 0);
+
+// Medium priority task (priority 5)
+expressQueue.addTask('image-processing', processImage, { filename: 'normal.jpg' }, 5);
+
+// Low priority task (priority 10)
+expressQueue.addTask('image-processing', processImage, { filename: 'optional.jpg' }, 10);
+```
+
+### Queue Management via API
+
+```javascript
+// Pause a queue
+app.post('/pause-queue/:queueName', (req, res) => {
+  const { queueName } = req.params;
+  expressQueue.pauseQueue(queueName);
+  res.json({ message: `Queue ${queueName} paused` });
+});
+
+// Resume a queue
+app.post('/resume-queue/:queueName', (req, res) => {
+  const { queueName } = req.params;
+  expressQueue.resumeQueue(queueName);
+  res.json({ message: `Queue ${queueName} resumed` });
+});
+
+// Clear a queue
+app.post('/clear-queue/:queueName', (req, res) => {
+  const { queueName } = req.params;
+  expressQueue.clearQueue(queueName);
+  res.json({ message: `Queue ${queueName} cleared` });
+});
+
+// Retry failed tasks
+app.post('/retry-failed/:queueName', (req, res) => {
+  const { queueName } = req.params;
+  expressQueue.retryFailedTasks(queueName);
+  res.json({ message: `Retrying failed tasks in queue ${queueName}` });
+});
+```
+
+## API
+
+### ExpressQueueIntegration
+
+#### constructor(options = {})
+
+- `options.concurrency`: Default number of concurrent workers (default: 1)
+- `options.retryAttempts`: Default number of retries (default: 3)
+- `options.retryDelay`: Default delay between retries in ms (default: 1000)
+
+#### createQueue(queueName, options = {}, hooks = null)
+
+Creates a queue with the specified configuration.
+
+- `queueName`: Name of the queue
+- `options.concurrency`: Number of concurrent workers
+- `options.retryAttempts`: Number of retries
+- `options.retryDelay`: Delay between retries in ms
+- `hooks`: Hook system for this queue
+
+#### addTask(queueName, task, data = {}, priority = 0)
+
+Adds a task to the specified queue.
+
+- `queueName`: Name of the queue
+- `task`: Function representing the task
+- `data`: Data for the task
+- `priority`: Task priority (lower number = higher priority)
+
+#### start()
+
+Starts task execution in all queues.
+
+#### stop()
+
+Stops task execution in all queues.
+
+#### getStatus()
+
+Gets the current status of the queue system.
+
+#### retryFailedTasks(queueName)
+
+Retries all failed tasks in the specified queue.
+
+#### queueMiddleware()
+
+Middleware to inject the queue system into Express requests.
+
+#### pauseQueue(queueName)
+
+Pauses the specified queue.
+
+#### resumeQueue(queueName)
+
+Resumes the specified queue.
+
+#### clearQueue(queueName)
+
+Clears pending tasks from the specified queue.
+
+## Repository
+
+Source code available at: https://gitlab.com/bytedogssyndicate1/express-queued
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Apache 2.0

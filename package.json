@@ -1,0 +1,33 @@
+{
+  "name": "express-queued",
+  "version": "1.0.0",
+  "description": "Independent queue system for Express with support for hooks",
+  "main": "express-integration.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "express",
+    "queues",
+    "tasks",
+    "jobs",
+    "background-jobs",
+    "hooks"
+  ],
+  "author": "Benjamin Sanchez Cardenas",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "express-hooked": "^1.0.0"
+  },
+  "peerDependencies": {
+    "express": "^4.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/bytedogssyndicate1/express-queued.git"
+  },
+  "bugs": {
+    "url": "https://gitlab.com/bytedogssyndicate1/express-queued/issues"
+  },
+  "homepage": "https://gitlab.com/bytedogssyndicate1/express-queued#readme"
+}
